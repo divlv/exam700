@@ -61,6 +61,15 @@ def client(tmp_path, monkeypatch) -> Iterator[TestClient]:
     monkeypatch.setattr(shared, "IMAGES_DIR", images_dir)
     monkeypatch.setattr(shared, "REPORT_DIR", data_dir / "report")
     monkeypatch.setattr(shared, "DB_PATH", db_path)
+    # A small MS test of two questions (Q01, Q02), registered at app startup.
+    mstests_dir = tmp_path / "mstests"
+    (mstests_dir / "msexam01").mkdir(parents=True)
+    for number in (1, 2):
+        for kind in ("question", "answer"):
+            (mstests_dir / "msexam01" / f"AZ700_PA01_Q{number:02d}_{kind}.png").write_bytes(
+                _TINY_PNG
+            )
+    monkeypatch.setattr(shared, "MSTESTS_DIR", mstests_dir)
     monkeypatch.setenv("AZ700_SESSION_SECRET", "test-secret")
     monkeypatch.setenv("AZ700_SESSION_SECURE", "0")
     monkeypatch.setenv("AZ_700_LOGIN", TEST_LOGIN)

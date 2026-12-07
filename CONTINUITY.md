@@ -117,10 +117,11 @@
     `docs/deploy-k3s.md` также описывает необязательный путь их копирования
     в ansible-репозиторий `myk3s`, если пользователь захочет закрепить.
 
-- **State:** Реализация полностью завершена по одобренному плану
-  (`.claude_plans/snuggly-brewing-puzzle.md`). Все автотесты зелёные,
-  дымовое тестирование против копии реальных данных пользователя (297/369,
-  10 сессий, 12 отметок — совпало с CONTINUITY.md старого проекта) пройдено.
+- **State (обновлено 2026-12-07):** все фичи из Done, вплоть до алгоритма выбора
+  (коммит `2cbf1a6`), реализованы, закоммичены и запушены (`main` == `origin/main`),
+  образ собирает CI. Последний план (`.claude_plans/snuggly-brewing-puzzle.md`, алгоритм
+  выбора) выполнен. Последний прогон тестов: 364 passed, 29 skipped. Выкачен ли новый
+  образ на кластер — UNCONFIRMED.
 
 - **Done:**
   - Перенесены и адаптированы `api/modules/{shared,questionbank,examsession,ingest}`.
@@ -303,7 +304,7 @@
   горизонтального скролла). Тестов: см. итоговый прогон ниже.
 
 - **Кнопка «✨ AI» + раздел «AI-проверки» (ДОБАВЛЕНО, проверено живыми запросами,
-  не закоммичено и не задеплоено):** кнопка на экране вопроса и в разборе сессии
+  закоммичено и запушено, деплой UNCONFIRMED):** кнопка на экране вопроса и в разборе сессии
   отправляет PNG вопроса (только вопрос) в развёртывание Azure OpenAI
   `gpt-6.1-sol` (Responses API, SDK `openai>=2.54,<3`), `reasoning.effort=high`,
   `detail=high`, `store=False`, структурированный JSON `{summary, answer, html}`.
@@ -341,7 +342,7 @@
   `openai` SDK при лимите 512Mi.
 
 - **Безопасность: зашифрованный ключ Azure + логин из секрета (ДОБАВЛЕНО, проверено
-  вживую, не закоммичено и не задеплоено):**
+  вживую, закоммичено и запушено, деплой UNCONFIRMED):**
   - Ключ Azure: `AZURE_OPENAI_API_KEY_ENCRYPTED` (Fernet, библиотека `cryptography`)
     + `AZURE_OPENAI_API_KEY_DECRYPTION_KEY`; расшифровка в `_client.load_config()` при
     запуске, шифртекст приоритетнее открытого `AZURE_OPENAI_API_KEY` (тот остался
@@ -373,7 +374,7 @@
     расшифровки и логина. Тестовая пара и все временные файлы удалены.
 
 - **Алгоритм выбора вопросов: настройка «Адаптивный / Случайный» (ДОБАВЛЕНО, проверено
-  в браузере, не закоммичено и не задеплоено):** в настройках радиокнопки; ключ
+  в браузере, закоммичено и запушено, деплой UNCONFIRMED):** в настройках радиокнопки; ключ
   `selection_algorithm` в `app_settings` (миграции нет), по умолчанию `adaptive` (как было,
   `_choose_next` без изменений). `random` = равновероятно любой доступный вопрос без
   повторов внутри сессии, история не учитывается; быстрый вопрос берёт из всей базы.
@@ -390,36 +391,57 @@
   ожидаемых 78,8% и охватывает все 297. Браузер (Edge/CDP): 15/15, на 390 px без
   горизонтального скролла. Тестов: 364 passed, 29 skipped.
 
-- **Now:** Пользователь уже применил первую версию манифестов и получил
-  `CrashLoopBackOff` — под падал при импорте из-за
-  `readOnlyRootFilesystem` + недостижимого `<PROJECT_ROOT>/logs`. Причина
-  найдена, исправлена в `Dockerfile` и `deploy/k3s/az700-app.yaml`
-  (`AZ700_LOGS_DIR=/data/az700/logs`), исправление воспроизведено и
-  перепроверено локально (см. Constraints). Пользователю нужно применить
-  обновлённый `az700-app.yaml` и перезапустить под — новый образ для этого
-  не обязателен, т.к. переменная окружения задаётся в самом манифесте.
+- **Режим «MS Test N» (ДОБАВЛЕНО 2026-12-07, проверено в браузере, не закоммичено и не
+  задеплоено):** план `.claude_plans/pasted-content-id-2e59-read-agents-md-sparkling-newell.md`
+  выполнен. Решения пользователя: весь набор в случайном порядке как обычная сессия
+  (отметки, обзор, балл, порог); ответы в общий итог; публикация скриншотов в публичном
+  репо/образе допустима; при активной сессии кнопка скрыта.
+  - Скриншоты перенесены из `sample/data/msexam01` (удалён) в `mstests/msexam01/`, обрезаны
+    справа (вопросы 2480 → 1470–1716 px; правило: ≥4 тёмных пикселя в столбце и ≥6 таких
+    столбцов подряд, +40 px). `COPY mstests ./mstests` в Dockerfile, `shared.MSTESTS_DIR`
+    (`AZ700_MSTESTS_DIR`). Новый набор = новый каталог `msexamNN`, код не меняется.
+  - `questionbank` схема **v3**: `questions.collection` ('main' / 'msexam01'). Id MS =
+    `10000*N + номер` (подпись `MS1 · Q01`, фильтр Jinja `qlabel`). `sync_ms_tests` при
+    старте (идемпотентно), `list_ms_tests`, `image_path`. Функции доступности по умолчанию
+    только 'main' — меню/админка/обычные сессии/быстрый вопрос не видят MS; `_available_set`
+    в examsession — все коллекции (общий итог).
+  - `examsession`: `start_ms_test`, `kind = collection`; флаг в MS удаляет позицию (замены нет),
+    `redraw_upcoming` для MS ничего не делает. Веб: `POST /session/ms/{collection}`,
+    `GET /img/ms/{collection}/{name}` за логином, бейдж «📝 MS Test N» в списках.
+  - Проверка: 390 passed, 29 skipped. Локальный uvicorn на копии реальной БД: v3 + 32 вопроса,
+    меню 297/369 как раньше, тест 32 вопроса пройден (71.9% как рассчитано), общий итог 71+32=103;
+    headless Edge 390/1280 px — без горизонтального скролла.
+  - Откат образа: старый код увидит MS-строки как обычные вопросы — удалить строки
+    `collection != 'main'`. `ingest` `delete_all` удалит и MS-строки, их вернёт следующий старт.
+
+- **Now:** открытой задачи нет, жду пользователя (коммит/push — по его команде).
 
 - **Next:**
-  1. Пользователь: `k3s kubectl apply -f az700-app.yaml` (обновлённая
-     версия с `AZ700_LOGS_DIR`) + `k3s kubectl -n mywebs rollout restart
-     deployment/az700`, либо просто переприменить весь `install.sh`.
-  2. Дождаться `1/1 Running`, проверить `/healthz` и вход под `dima`.
-  3. Остальное по `docs/deploy-k3s.md` без изменений: DNS `az700.v1.lv`,
-     датасет на сервере, `az700-secret.yaml`, публичность пакета GHCR.
-  Возможные улучшения по запросу: перенести дополнительные предпочтения
-  дизайна, добавить экспорт статистики.
+  1. Деплой — за пользователем, сделано ли — UNCONFIRMED. Порядок важен (иначе не
+     войти): Secret `az700-secrets` с ключом `LOGIN` и AI-ключами, отдельный Secret
+     `az700-ai-key` (`DECRYPTION_KEY`), `k3s kubectl apply -f az700-app.yaml`, затем
+     перезапуск на новом образе (`drestart az700`). Подробности — `docs/deploy-k3s.md`.
+  2. Проверить в логе пода `ai=on … key=encrypted` и `auth: login=configured`, вход
+     по логину-секрету, `/healthz`.
+  Возможные улучшения по запросу: экспорт статистики, дополнительные предпочтения
+  дизайна.
 
-- **Open questions (UNCONFIRMED if needed):** нет открытых вопросов —
-  все пункты интервью (Q1–Q17) закрыты пользователем перед реализацией.
+- **Open questions (UNCONFIRMED if needed):**
+  - Выкачен ли образ `2cbf1a6` на кластер и созданы ли оба Secret.
+  - Есть ли у пода исходящий доступ к `*.openai.azure.com` (NetworkPolicy в кластере нет).
+  - Хватит ли памяти под `openai` SDK при лимите 512Mi.
 
 - **Working set (files/ids/commands):**
-  - `api/modules/{shared,questionbank,examsession,ingest}/`, `web/`,
-    `tools/build_dataset.py` (не изменялся, офлайн-утилита)
+  - `api/modules/{shared,questionbank,examsession,ingest,aiassist}/`, `web/`
+    (вход — `web/credentials.py`), `tools/build_dataset.py` (не изменялся,
+    офлайн-утилита)
   - `tests/` (backend: `tests/modules/*`; web: `tests/web/*`)
   - `Dockerfile`, `requirements*.txt`, `.github/workflows/docker.yml`
   - `deploy/k3s/*.yaml`, `deploy/k3s/{install,uninstall}.sh`
   - `docs/deploy-k3s.md`, `CONTEXT.md`, `docs/adr/0001-persist-session-plan.md`
-  - `.claude_plans/snuggly-brewing-puzzle.md` — одобренный план
+  - `.claude_plans/snuggly-brewing-puzzle.md` — последний план фичи (выполнен);
+    `.claude_plans/pasted-content-id-2e59-read-agents-md-sparkling-newell.md` —
+    обновление ledger (выполнен)
   - Команды: `pytest -q` (из корня репозитория), `actionlint
     .github/workflows/docker.yml`, `AZ700_DATA_DIR=... uvicorn web.main:app
     --reload` для локального запуска

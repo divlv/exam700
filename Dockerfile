@@ -29,6 +29,11 @@ COPY api ./api
 COPY web ./web
 RUN rm -rf ./api/modules/ingest
 
+# MS tests (Microsoft practice-assessment screenshots, a few MB) ship in the
+# image, unlike the main dataset on the volume: they are part of the
+# repository and registered in the catalog at startup (AZ700_MSTESTS_DIR).
+COPY mstests ./mstests
+
 # The commit this image was built from, shown in every page footer. The image
 # has no .git directory, so the CI workflow passes it in. Declared after the
 # code is copied so a new commit only invalidates the layers from here on.

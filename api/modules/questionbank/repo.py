@@ -19,7 +19,7 @@ import random
 import sqlite3
 from datetime import datetime, timezone
 
-from api.modules.questionbank.domain import BrokenMark, Question
+from api.modules.questionbank.domain import COLLECTION_MAIN, BrokenMark, Question
 from api.modules.shared.api import apply_migrations
 
 #: Component name used to version this module's schema independently.
@@ -63,6 +63,15 @@ _MIGRATIONS: list[tuple[int, list[str]]] = [
             """,
         ],
     ),
+    (
+        3,
+        [
+            # Which set a question belongs to: the PDF questions ('main') or an
+            # MS test directory shipped in the image ('msexam01', ...). Every
+            # existing row is a PDF question.
+            "ALTER TABLE questions ADD COLUMN collection TEXT NOT NULL DEFAULT 'main'",
+        ],
+    ),
 ]
 
 #: A question may be drawn for a session only when the source gave an answer and
@@ -99,7 +108,20 @@ def _row_to_question(row: sqlite3.Row) -> Question:
         geometry=json.loads(row["geometry_json"]),
         has_answer=bool(row["has_answer"]),
         created_at=row["created_at"],
+        collection=row["collection"],
     )
+
+
+def _in_collection(collection: str | None) -> tuple[str, tuple[str, ...]]:
+    """
+    Return an SQL condition and its parameters limiting rows to one collection.
+
+    ``None`` means every collection; the condition is then always true, so the
+    callers can append it unconditionally.
+    """
+    if collection is None:
+        return "1 = 1", ()
+    return "collection = ?", (collection,)
 
 
 def upsert(conn: sqlite3.Connection, question: Question) -> None:
@@ -124,8 +146,9 @@ def upsert(conn: sqlite3.Connection, question: Question) -> None:
         """
         INSERT INTO questions (
             id, source_file, start_page, end_page,
-            question_image, answer_image, geometry_json, has_answer, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            question_image, answer_image, geometry_json, has_answer, created_at,
+            collection
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             source_file    = excluded.source_file,
             start_page     = excluded.start_page,
@@ -134,7 +157,8 @@ def upsert(conn: sqlite3.Connection, question: Question) -> None:
             answer_image   = excluded.answer_image,
             geometry_json  = excluded.geometry_json,
             has_answer     = excluded.has_answer,
-            created_at     = excluded.created_at
+            created_at     = excluded.created_at,
+            collection     = excluded.collection
         """,
         (
             question.id,
@@ -146,6 +170,7 @@ def upsert(conn: sqlite3.Connection, question: Question) -> None:
             json.dumps(question.geometry, ensure_ascii=False),
             1 if question.has_answer else 0,
             datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            question.collection,
         ),
     )
 
@@ -176,38 +201,71 @@ def list_all(conn: sqlite3.Connection) -> list[Question]:
     return [_row_to_question(row) for row in rows]
 
 
-def count(conn: sqlite3.Connection) -> int:
-    """Return how many questions are in the catalog."""
-    return conn.execute("SELECT COUNT(*) AS n FROM questions").fetchone()["n"]
+def count(conn: sqlite3.Connection, collection: str | None = COLLECTION_MAIN) -> int:
+    """
+    Return how many questions are in the catalog.
+
+    Args:
+        conn: Open connection.
+        collection: Only this collection; ``None`` for every collection. The
+            default keeps the main menu's figures about the PDF questions.
+    """
+    condition, params = _in_collection(collection)
+    return conn.execute(
+        f"SELECT COUNT(*) AS n FROM questions WHERE {condition}", params
+    ).fetchone()["n"]
 
 
-def available_ids(conn: sqlite3.Connection) -> list[int]:
+def available_ids(
+    conn: sqlite3.Connection, collection: str | None = COLLECTION_MAIN
+) -> list[int]:
     """
     Return the numbers of every question an exam session may draw.
 
     Args:
         conn: Open connection.
+        collection: Only this collection; ``None`` for every collection. An
+            ordinary session draws from the PDF questions only.
 
     Returns:
         Sorted question numbers, excluding those with no answer in the source and
         those the user flagged as badly cropped.
     """
+    condition, params = _in_collection(collection)
     rows = conn.execute(
-        f"SELECT id FROM questions WHERE {_AVAILABLE_PREDICATE} ORDER BY id"
+        f"SELECT id FROM questions WHERE {_AVAILABLE_PREDICATE} AND {condition} "
+        "ORDER BY id",
+        params,
     ).fetchall()
     return [row["id"] for row in rows]
 
 
-def count_available(conn: sqlite3.Connection) -> int:
+def count_available(
+    conn: sqlite3.Connection, collection: str | None = COLLECTION_MAIN
+) -> int:
     """
     Return how many questions may be drawn for a session.
 
     This is the ceiling the session-size input must use; :func:`count` reports
     the whole catalog and is larger.
+
+    Args:
+        conn: Open connection.
+        collection: Only this collection; ``None`` for every collection.
     """
+    condition, params = _in_collection(collection)
     return conn.execute(
-        f"SELECT COUNT(*) AS n FROM questions WHERE {_AVAILABLE_PREDICATE}"
+        f"SELECT COUNT(*) AS n FROM questions WHERE {_AVAILABLE_PREDICATE} AND {condition}",
+        params,
     ).fetchone()["n"]
+
+
+def list_collections(conn: sqlite3.Connection) -> list[str]:
+    """Return every collection that has at least one question, sorted."""
+    rows = conn.execute(
+        "SELECT DISTINCT collection FROM questions ORDER BY collection"
+    ).fetchall()
+    return [row["collection"] for row in rows]
 
 
 def is_available(conn: sqlite3.Connection, question_id: int) -> bool:
@@ -229,6 +287,7 @@ def sample(
     size: int,
     rng: random.Random | None = None,
     exclude: set[int] | None = None,
+    collection: str | None = COLLECTION_MAIN,
 ) -> list[Question]:
     """
     Pick a random set of distinct available questions for an exam session.
@@ -244,6 +303,7 @@ def sample(
             availability rules. The exam screen passes the questions already
             shown in the current session, so that replacing a flagged question
             cannot hand back one the user has just seen.
+        collection: Draw only from this collection; ``None`` for every one.
 
     Returns:
         ``size`` distinct questions in random order.
@@ -252,7 +312,7 @@ def sample(
         ValueError: If ``size`` is below 1 or exceeds how many questions are
             available after exclusions.
     """
-    ids = available_ids(conn)
+    ids = available_ids(conn, collection)
     if exclude:
         ids = [qid for qid in ids if qid not in exclude]
 
@@ -267,15 +327,23 @@ def sample(
     return [q for q in (get(conn, qid) for qid in chosen) if q is not None]
 
 
-def list_unanswered(conn: sqlite3.Connection) -> list[Question]:
+def list_unanswered(
+    conn: sqlite3.Connection, collection: str | None = COLLECTION_MAIN
+) -> list[Question]:
     """
     Return the questions whose source PDF printed no answer at all.
 
     These can never be self-graded, so they are permanently out of the draw. The
     administration screen lists them for information only.
+
+    Args:
+        conn: Open connection.
+        collection: Only this collection; ``None`` for every collection.
     """
+    condition, params = _in_collection(collection)
     rows = conn.execute(
-        "SELECT * FROM questions WHERE has_answer = 0 ORDER BY id"
+        f"SELECT * FROM questions WHERE has_answer = 0 AND {condition} ORDER BY id",
+        params,
     ).fetchall()
     return [_row_to_question(row) for row in rows]
 

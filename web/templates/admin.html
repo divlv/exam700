@@ -23,7 +23,7 @@
     <tbody>
       {% for s in sessions %}
       <tr>
-        <td data-label="Начата">{{ s.session.started_at.replace("T", " ")[:16] }}</td>
+        <td data-label="Начата">{{ s.session.started_at.replace("T", " ")[:16] }}{% if ms_title(s.session.kind) %} <span class="badge badge-muted">📝 {{ ms_title(s.session.kind) }}</span>{% endif %}</td>
         <td data-label="Учтено">{{ s.tally.total }} из {{ s.session.planned_count }}</td>
         <td data-label="Итог">
           {% if s.tally.total == 0 %}<span class="muted">нет зачтённых</span>
@@ -68,14 +68,14 @@
   {% for item in broken %}
   <details class="answer-row">
     <summary>
-      <span>№{{ item.mark.question.id }} <span class="muted">(источник {{ item.source_label }})</span></span>
+      <span>{{ item.mark.question.id | qlabel }} <span class="muted">(источник {{ item.source_label }})</span></span>
       <span class="muted">{{ item.mark.marked_at.replace("T", " ")[:16] }}</span>
     </summary>
     <div class="answer-row-body">
       <p class="muted">Вопрос</p>
-      <img src="{{ item.question_image_url }}" alt="Текст вопроса №{{ item.mark.question.id }}" loading="lazy">
+      <img src="{{ item.question_image_url }}" alt="Текст вопроса {{ item.mark.question.id | qlabel }}" loading="lazy">
       <p class="muted">Ответ</p>
-      <img src="{{ item.answer_image_url }}" alt="Ответ на вопрос №{{ item.mark.question.id }}" loading="lazy">
+      <img src="{{ item.answer_image_url }}" alt="Ответ на вопрос {{ item.mark.question.id | qlabel }}" loading="lazy">
       <form method="post" action="/admin/broken/{{ item.mark.question.id }}/unmark">
         <button type="submit" class="btn">Снять отметку</button>
       </form>
@@ -92,7 +92,7 @@
   {% if unanswered|length == 0 %}
   <p class="muted">Таких вопросов нет.</p>
   {% else %}
-  <p>{% for q in unanswered %}№{{ q.id }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <p>{% for q in unanswered %}{{ q.id | qlabel }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
   <p class="muted">Всего: {{ unanswered|length }}</p>
   {% endif %}
 </div>

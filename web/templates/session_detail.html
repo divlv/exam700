@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{% if detail.summary.session.kind == "quick" %}Быстрый вопрос{% else %}Сессия от {{ detail.summary.session.started_at[:16].replace("T", " ") }}{% endif %} — AZ-700{% endblock %}
+{% block title %}{% if detail.summary.session.kind == "quick" %}Быстрый вопрос{% else %}{% if ms_title(detail.summary.session.kind) %}{{ ms_title(detail.summary.session.kind) }} · {% endif %}Сессия от {{ detail.summary.session.started_at[:16].replace("T", " ") }}{% endif %} — AZ-700{% endblock %}
 {% block content %}
 {% set summary = detail.summary %}
 {% set tally = summary.tally %}
 {% set is_quick = summary.session.kind == "quick" %}
 <div class="row row-wrap">
-  <h1>{% if is_quick %}Быстрый вопрос{% else %}Сессия от {{ summary.session.started_at.replace("T", " ")[:16] }}{% endif %}</h1>
+  <h1>{% if is_quick %}Быстрый вопрос{% else %}{% if ms_title(summary.session.kind) %}📝 {{ ms_title(summary.session.kind) }} · {% endif %}Сессия от {{ summary.session.started_at.replace("T", " ")[:16] }}{% endif %}</h1>
   <div class="btn-group-row">
     <a href="/results" class="btn">К результатам</a>
     <a href="/" class="btn">В меню</a>
@@ -64,7 +64,7 @@
   {% set is_mistake = answer.counted and answer.grade != "correct" %}
   <details class="answer-row" data-mistake="{{ '1' if is_mistake else '0' }}">
     <summary>
-      <span>№{{ answer.question_id }}</span>
+      <span>{{ answer.question_id | qlabel }}</span>
       <span>
         {% if answer.grade == "correct" %}<span class="badge badge-good">правильно</span>
         {% elif answer.grade == "partial" %}<span class="badge badge-warn">частично</span>
@@ -84,12 +84,12 @@
         {% endif %}
       </div>
       <p class="muted">Вопрос</p>
-      <img src="{{ row.question_image_url }}" alt="Текст вопроса №{{ answer.question_id }}" loading="lazy">
+      <img src="{{ row.question_image_url }}" alt="Текст вопроса {{ answer.question_id | qlabel }}" loading="lazy">
       <p class="muted">Ответ</p>
-      <img src="{{ row.answer_image_url }}" alt="Ответ на вопрос №{{ answer.question_id }}" loading="lazy">
+      <img src="{{ row.answer_image_url }}" alt="Ответ на вопрос {{ answer.question_id | qlabel }}" loading="lazy">
       {% if answer.counted %}
       <form method="post" action="/results/{{ summary.session.id }}/flag"
-            data-confirm="Пометить вопрос №{{ answer.question_id }} как некорректно вырезанный?">
+            data-confirm="Пометить вопрос {{ answer.question_id | qlabel }} как некорректно вырезанный?">
         <input type="hidden" name="question_id" value="{{ answer.question_id }}">
         <button type="submit" class="btn">Пометить некорректным</button>
       </form>
@@ -97,7 +97,7 @@
       <p class="muted">Уже не учитывается в статистике (помечен некорректным или без ответа в источнике).</p>
       {% endif %}
       {% else %}
-      <p class="muted">Вопрос №{{ answer.question_id }} отсутствует в каталоге.</p>
+      <p class="muted">Вопрос {{ answer.question_id | qlabel }} отсутствует в каталоге.</p>
       {% endif %}
     </div>
   </details>

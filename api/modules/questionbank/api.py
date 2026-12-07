@@ -16,19 +16,32 @@ Example:
 
 from __future__ import annotations
 
-from api.modules.questionbank import repo
+from api.modules.questionbank import repo, services
 from api.modules.questionbank.domain import (
+    COLLECTION_MAIN,
     GRADE_CORRECT,
     GRADE_INCORRECT,
     GRADE_PARTIAL,
     GRADES,
     BrokenMark,
+    MsTest,
     Question,
+    ms_test_number,
+    ms_test_title,
+    question_label,
 )
 
 __all__ = [
     "BrokenMark",
+    "MsTest",
     "Question",
+    "COLLECTION_MAIN",
+    "ms_test_number",
+    "ms_test_title",
+    "question_label",
+    "sync_ms_tests",
+    "list_ms_tests",
+    "image_path",
     "GRADES",
     "GRADE_CORRECT",
     "GRADE_PARTIAL",
@@ -74,3 +87,11 @@ mark_broken = repo.mark_broken
 unmark_broken = repo.unmark_broken
 clear_broken = repo.clear_broken
 list_broken = repo.list_broken
+
+#: MS tests: screenshot sets shipped in the image, one collection each. The
+#: functions above that take ``collection`` default to the PDF questions.
+sync_ms_tests = services.sync_ms_tests
+list_ms_tests = services.list_ms_tests
+
+#: File of a question's image, wherever its collection keeps it.
+image_path = services.image_path

@@ -52,6 +52,11 @@ REPORT_DIR: Path = DATA_DIR / "report"
 #: Overridable with ``AZ700_DB_PATH`` independently of ``AZ700_DATA_DIR``.
 DB_PATH: Path = Path(os.environ.get("AZ700_DB_PATH", str(DATA_DIR / "az700.sqlite")))
 
+#: Screenshots of Microsoft practice assessments, one ``msexamNN`` directory per
+#: MS test. Part of the repository and of the image (read-only at run time),
+#: unlike the data directory. Overridable with ``AZ700_MSTESTS_DIR``.
+MSTESTS_DIR: Path = Path(os.environ.get("AZ700_MSTESTS_DIR", str(PROJECT_ROOT / "mstests")))
+
 #: Log directory and the rotating log file all runs append to.
 #: Overridable with ``AZ700_LOGS_DIR`` (defaults under the data directory in
 #: the container, so logs land on the same persistent volume).

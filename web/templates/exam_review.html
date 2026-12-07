@@ -25,7 +25,7 @@
       {% for entry in entries %}
       <tr>
         <td data-label="№ в тесте">{{ entry.position }}</td>
-        <td data-label="Вопрос">№{{ entry.question_id }}</td>
+        <td data-label="Вопрос">{{ entry.question_id | qlabel }}</td>
         <td data-label="Статус">
           {% if entry.state == "marked" %}
           <span class="badge badge-warn">🚩 отмечен</span>

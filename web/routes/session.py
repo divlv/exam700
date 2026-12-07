@@ -98,3 +98,24 @@ def quick_question(
     except examsession.NoQuestionsAvailable:
         return RedirectResponse(url="/", status_code=303)
     return RedirectResponse(url="/exam", status_code=303)
+
+
+@router.post("/session/ms/{collection}")
+def ms_test(
+    collection: str,
+    conn: sqlite3.Connection = Depends(get_db),
+    _: str = Depends(require_login),
+):
+    """
+    Start an MS test: every question of it, in random order.
+
+    Like a quick question it is never started on top of an unfinished session.
+    An unknown or empty MS test leads back to the menu.
+    """
+    if examsession.get_active_session(conn) is not None:
+        return RedirectResponse(url="/exam", status_code=303)
+    try:
+        examsession.start_ms_test(conn, collection)
+    except examsession.NoQuestionsAvailable:
+        return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/exam", status_code=303)

@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 
 from api.modules.aiassist import api as aiassist
 from api.modules.examsession import api as examsession
+from api.modules.questionbank import api as questionbank
 from web.version import get_git_commit
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -47,3 +48,10 @@ templates.env.globals["GIT_COMMIT"] = get_git_commit()
 
 # Whether the "AI" buttons are live: false while the Azure OpenAI settings are missing.
 templates.env.globals["ai_enabled"] = aiassist.is_configured
+
+# How a question is named on screen ("№123" or "MS1 · Q01"), and the name of an
+# MS test session's kind ("MS Test 1"; None for any other kind).
+templates.env.filters["qlabel"] = questionbank.question_label
+templates.env.globals["ms_title"] = (
+    lambda kind: questionbank.ms_test_title(kind) if examsession.is_ms_kind(kind) else None
+)

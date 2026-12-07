@@ -54,7 +54,8 @@ class ExamSession:
         planned_count: How many questions the user asked for.
         status: One of :data:`STATUS_IN_PROGRESS`, :data:`STATUS_COMPLETED`,
             :data:`STATUS_ABANDONED`.
-        kind: :data:`KIND_TEST` or :data:`KIND_QUICK`.
+        kind: :data:`KIND_TEST`, :data:`KIND_QUICK`, or the collection of an
+            MS test (e.g. ``msexam01``) for an MS test session.
     """
 
     id: int

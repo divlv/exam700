@@ -60,7 +60,9 @@ from api.modules.examsession.services import (
     set_auto_reveal,
     set_default_question_count,
     set_selection_algorithm,
+    start_ms_test,
     start_quick_question,
+    is_ms_kind,
     start_session,
 )
 from api.modules.questionbank.api import (
@@ -113,6 +115,8 @@ __all__ = [
     "set_auto_reveal",
     "set_default_question_count",
     "set_selection_algorithm",
+    "start_ms_test",
     "start_quick_question",
+    "is_ms_kind",
     "start_session",
 ]

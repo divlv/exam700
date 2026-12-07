@@ -47,6 +47,18 @@ pass or fail a threshold - and only its own number is kept (*quick questions*).
 Declining one before answering leaves no trace. Not started while a session is
 in progress. Russian UI: *быстрый вопрос*.
 
+**MS test**:
+A set of questions from a Microsoft practice assessment, kept as screenshot
+pairs in `mstests/msexamNN/` and shipped in the image; `msexam01` is *MS Test 1*,
+and a new set is just a new directory. Its questions are a catalog collection of
+their own, with ids `10000 * N + question number` (shown as `MS1 · Q01`), so they
+never mix with the PDF questions: ordinary sessions and quick questions never
+draw them, and the menu's question counts leave them out. An MS test session asks
+every available question of the set in random order - the selection algorithm
+plays no part - and is otherwise an ordinary session: listed, counted, scored,
+with marks and review, and its answers count in the overall figures. Not started
+while a session is in progress. Russian UI: *MS Test N*.
+
 **Session plan**:
 The ordered list of questions a session draws, decided once when the session
 starts and durable in the database (`session_questions`) rather than kept in

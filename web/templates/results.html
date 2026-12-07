@@ -50,7 +50,7 @@
     <tbody>
       {% for s in sessions %}
       <tr onclick="window.location='/results/{{ s.session.id }}'" style="cursor:pointer;">
-        <td data-label="Начата">{{ s.session.started_at.replace("T", " ")[:16] }}</td>
+        <td data-label="Начата">{{ s.session.started_at.replace("T", " ")[:16] }}{% if ms_title(s.session.kind) %} <span class="badge badge-muted">📝 {{ ms_title(s.session.kind) }}</span>{% endif %}</td>
         <td data-label="Учтено">{{ s.tally.total }} из {{ s.session.planned_count }}{% if s.excluded %} (−{{ s.excluded }}){% endif %}</td>
         <td data-label="Правильно">{{ s.tally.correct }}</td>
         <td data-label="Частично">{{ s.tally.partial }}</td>

@@ -1,15 +1,21 @@
 {% extends "base.html" %}
-{% block title %}{% if runner.session.kind == "quick" %}Быстрый вопрос{% else %}Вопрос {{ position }} из {{ runner.total }}{% endif %} — AZ-700{% endblock %}
+{% block title %}{% set ms = ms_title(runner.session.kind) %}{% if runner.session.kind == "quick" %}Быстрый вопрос{% else %}{% if ms %}{{ ms }} · {% endif %}Вопрос {{ position }} из {{ runner.total }}{% endif %} — AZ-700{% endblock %}
 {% block page_class %} page-exam{% endblock %}
 {% block content %}
+{% set ms = ms_title(runner.session.kind) %}
 <div class="exam-header row row-wrap">
   <div>
-    <h1>{% if runner.session.kind == "quick" %}⚡ Быстрый вопрос{% else %}Вопрос {{ position }} из {{ runner.total }}{% endif %}</h1>
+    <h1>{% if runner.session.kind == "quick" %}⚡ Быстрый вопрос{% else %}{% if ms %}📝 {{ ms }} · {% endif %}Вопрос {{ position }} из {{ runner.total }}{% endif %}</h1>
     <div class="exam-meta">
-      №{{ question.id }} в наборе
+      {% if ms %}
+      {{ question.id | qlabel }}
+      {# The whole MS test is asked in random order; the selection algorithm plays no part. #}
+      {% else %}
+      {{ question.id | qlabel }} в наборе
       {% set algorithm = SELECTION_LABELS[selection_algorithm] %}
       · <span class="badge badge-muted" id="selection-badge"
               title="Как выбираются вопросы: {{ algorithm.title }}. {{ algorithm.hint }} Меняется в настройках и действует со следующего вопроса; открытый сейчас мог быть выбран прежним способом.">{{ algorithm.icon }} {{ algorithm.title }}</span>
+      {% endif %}
       {% if entry.state == "marked" %}
       · <span class="badge badge-warn">🚩 отмечен</span>
       {% elif entry.state == "graded" %}
@@ -53,7 +59,7 @@
   </div>
   <div class="image-viewer-scroll">
     <img src="{{ answer_image_url if revealed else question_image_url }}"
-         alt="{{ 'Ответ на вопрос' if revealed else 'Текст вопроса' }} №{{ question.id }}">
+         alt="{{ 'Ответ на вопрос' if revealed else 'Текст вопроса' }} {{ question.id | qlabel }}">
   </div>
 </div>
 

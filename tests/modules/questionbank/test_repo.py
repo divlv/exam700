@@ -45,7 +45,7 @@ def test_schema_migration_is_idempotent(connection):
     """Running the migration again is a no-op, as start-up depends on."""
     version = questionbank.ensure_schema(connection)
 
-    assert version == 2, "v2 adds has_answer and the broken_questions table"
+    assert version == 3, "v3 adds the collection column"
     assert questionbank.ensure_schema(connection) == version
 
 

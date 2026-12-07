@@ -86,6 +86,10 @@ async def _lifespan(app: FastAPI):
         questionbank_version = questionbank.ensure_schema(conn)
         examsession_version = examsession.ensure_schema(conn)
         aiassist_version = aiassist.ensure_schema(conn)
+        # MS tests ship in the image; registering them on every start picks up
+        # a new msexamNN directory with the image that brought it.
+        questionbank.sync_ms_tests(conn)
+        conn.commit()
     finally:
         conn.close()
 

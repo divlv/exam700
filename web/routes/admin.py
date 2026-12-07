@@ -24,7 +24,9 @@ _TABS = ("stats", "broken", "unanswered")
 
 
 def _source_label(source_file: str) -> str:
-    """``"az-700_exam_questions_with_answers_07.pdf"`` -> ``"07"``."""
+    """``"az-700_exam_questions_with_answers_07.pdf"`` -> ``"07"``; ``"msexam01"`` -> ``"MS Test 1"``."""
+    if questionbank.ms_test_number(source_file) is not None:
+        return questionbank.ms_test_title(source_file)
     return source_file.removeprefix("az-700_exam_questions_with_answers_").removesuffix(".pdf")
 
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ответ AI — вопрос №{{ answer.question_id }}</title>
+<title>Ответ AI — вопрос {{ answer.question_id | qlabel }}</title>
 {# Shown inside a sandboxed frame with a policy that allows no scripts and no
    outside resources, so this page carries its own styles and nothing else. #}
 <style>

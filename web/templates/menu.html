@@ -34,6 +34,14 @@
     <button type="submit" class="btn btn-block" id="quick-btn" title="Один вопрос; результат войдёт в общую статистику">⚡ Быстрый вопрос</button>
   </form>
   {% endif %}
+  {% if not active_session %}
+  {% for test in ms_tests if test.available > 0 %}
+  <form method="post" action="/session/ms/{{ test.collection }}" style="margin:0;">
+    <button type="submit" class="btn btn-block ms-test-btn"
+            title="Все {{ test.available }} вопросов теста Microsoft в случайном порядке">📝 {{ test.title }}</button>
+  </form>
+  {% endfor %}
+  {% endif %}
   <a href="/results" class="btn">Результаты и статистика</a>
   <a href="/ai" class="btn" id="ai-list-link">🤖 AI-проверки</a>
   <a href="/admin" class="btn">Администрирование</a>

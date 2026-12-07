@@ -41,5 +41,6 @@ def menu(
             "flagged": flagged,
             "overview": examsession.get_overview(conn),
             "active_session": examsession.get_active_session(conn),
+            "ms_tests": questionbank.list_ms_tests(conn),
         },
     )

@@ -87,6 +87,7 @@ def _choose_next(
     exclude: set[int],
     rng: random.Random | None,
     algorithm: str = SELECTION_ADAPTIVE,
+    collection: str = questionbank.COLLECTION_MAIN,
 ) -> questionbank.Question | None:
     """
     Pick the next question to show.
@@ -107,6 +108,8 @@ def _choose_next(
             session has already drawn.
         rng: Random source, for reproducible tests.
         algorithm: One of :data:`SELECTION_ALGORITHMS`.
+        collection: Catalog collection to draw from: the PDF questions, or one
+            MS test for an MS test session.
 
     Returns:
         The chosen question, or ``None`` when no available question is left
@@ -114,7 +117,9 @@ def _choose_next(
     """
     source = rng or random
     candidates = [
-        qid for qid in questionbank.available_question_ids(conn) if qid not in exclude
+        qid
+        for qid in questionbank.available_question_ids(conn, collection)
+        if qid not in exclude
     ]
     if not candidates:
         return None
@@ -131,6 +136,16 @@ def _choose_next(
         contenders = [qid for qid in window if history[qid].incorrect == worst]
 
     return questionbank.get_question(conn, source.choice(contenders))
+
+
+def is_ms_kind(kind: str) -> bool:
+    """Whether a session kind is an MS test (its kind is the MS test's collection)."""
+    return questionbank.ms_test_number(kind) is not None
+
+
+def collection_for_kind(kind: str) -> str:
+    """Return the catalog collection a session of this kind draws from."""
+    return kind if is_ms_kind(kind) else questionbank.COLLECTION_MAIN
 
 
 def ensure_schema(conn: sqlite3.Connection) -> int:
@@ -468,7 +483,11 @@ class SessionRunner:
         self._grades.pop(question.id, None)
 
         replacement = _choose_next(
-            self._conn, self._seen, self._rng, get_selection_algorithm(self._conn)
+            self._conn,
+            self._seen,
+            self._rng,
+            get_selection_algorithm(self._conn),
+            collection_for_kind(self.session.kind),
         )
         if replacement is None:
             # Nothing left to swap in. Drop the flagged question from the plan so
@@ -506,9 +525,14 @@ class SessionRunner:
         replacement is a question that is not otherwise in the plan, so the plan
         keeps its length and stays free of repeats.
 
+        An MS test session is left as it is: its plan is the whole test in
+        random order already, so no algorithm could choose differently.
+
         Returns:
             How many positions now hold a different question than before.
         """
+        if is_ms_kind(self.session.kind):
+            return 0
         pending = self._pending()
         upcoming = pending[1:]  # the first pending question is the one on screen
         if not upcoming:
@@ -686,6 +710,40 @@ def start_quick_question(
     return start_session(conn, 1, rng, kind=KIND_QUICK)
 
 
+def start_ms_test(
+    conn: sqlite3.Connection, collection: str, rng: random.Random | None = None
+) -> SessionRunner:
+    """
+    Open a session of every available question of one MS test, in random order.
+
+    Unlike an ordinary session it is not drawn by the selection algorithm: the
+    whole test is asked, as the practice assessment it comes from would. The
+    session's kind is the MS test's collection (e.g. ``msexam01``); otherwise it
+    is an ordinary session - listed, counted, graded and passed the same way.
+
+    Args:
+        conn: Open connection.
+        collection: The MS test, e.g. ``msexam01``.
+        rng: Random source for the order, for reproducible tests.
+
+    Raises:
+        NoQuestionsAvailable: If it is not an MS test or none of its questions
+            can be drawn.
+    """
+    if not is_ms_kind(collection):
+        raise NoQuestionsAvailable(f"{collection!r} is not an MS test")
+    ids = questionbank.available_question_ids(conn, collection)
+    if not ids:
+        raise NoQuestionsAvailable(f"MS test {collection} has no available questions")
+
+    (rng or random).shuffle(ids)
+    questions = [questionbank.get_question(conn, qid) for qid in ids]
+    session = repo.create_session(conn, len(ids), collection)
+    repo.insert_plan(conn, session.id, ids)
+    logger.info("session %d started (%s): all %d questions", session.id, collection, len(ids))
+    return SessionRunner(conn, session, [q for q in questions if q is not None], rng)
+
+
 def get_active_session(conn: sqlite3.Connection) -> ExamSession | None:
     """Return the session still in progress, if the user left one unfinished."""
     return repo.get_active_session(conn)
@@ -767,8 +825,11 @@ def _available_set(conn: sqlite3.Connection) -> set[int]:
     Read through the question bank's public API: this module must not query the
     catalog tables directly. The catalog is small enough that fetching the whole
     set once and filtering in Python is cheaper than joining per query.
+
+    Every collection counts: answers to MS test questions are part of the
+    overall figures like any other.
     """
-    return set(questionbank.available_question_ids(conn))
+    return set(questionbank.available_question_ids(conn, None))
 
 
 def list_sessions(conn: sqlite3.Connection) -> list[SessionSummary]:

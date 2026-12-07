@@ -51,7 +51,7 @@ def _question_picture(conn: sqlite3.Connection, question_id: int) -> Path:
     question = questionbank.get_question(conn, question_id)
     if question is None:
         raise HTTPException(status_code=404, detail="Вопрос не найден")
-    return shared.DATA_DIR / question.question_image
+    return questionbank.image_path(question, "question")
 
 
 def _answer_meta(answer: aiassist.AiAnswer) -> dict[str, Any]:

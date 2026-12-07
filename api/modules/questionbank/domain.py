@@ -9,6 +9,7 @@ images were cut from.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +19,64 @@ GRADE_CORRECT = "correct"
 GRADE_PARTIAL = "partial"
 GRADE_INCORRECT = "incorrect"
 GRADES = (GRADE_CORRECT, GRADE_PARTIAL, GRADE_INCORRECT)
+
+#: Collection of the questions cut from the source PDFs.
+COLLECTION_MAIN = "main"
+
+#: An MS test is a directory ``msexamNN`` of screenshots from a Microsoft
+#: practice assessment; ``NN`` is its number, so ``msexam01`` is "MS Test 1".
+MS_COLLECTION_RE = re.compile(r"^msexam(\d{2})$")
+
+#: MS test questions get ids ``MS_ID_BASE * test number + question number``
+#: (MS Test 1, Q01 -> 10001), well above the 1..370 of the main catalog. Every
+#: table keys rows by a bare question id, so this keeps answers, flags and AI
+#: answers of the two kinds of question apart without a schema change there.
+MS_ID_BASE = 10_000
+
+
+def ms_test_number(collection: str) -> int | None:
+    """Return the number of an MS test collection, or ``None`` for any other."""
+    match = MS_COLLECTION_RE.fullmatch(collection)
+    return int(match.group(1)) if match else None
+
+
+def ms_test_title(collection: str) -> str:
+    """Return the name the UI shows for an MS test collection, e.g. "MS Test 1"."""
+    return f"MS Test {ms_test_number(collection)}"
+
+
+def ms_question_id(test_number: int, question_number: int) -> int:
+    """Return the catalog id of one MS test question."""
+    return MS_ID_BASE * test_number + question_number
+
+
+def question_label(question_id: int) -> str:
+    """
+    Return how the UI names a question: ``№123`` or ``MS1 · Q01``.
+
+    Derived from the id alone, so screens that only hold a stored answer's
+    ``question_id`` can label it without loading the question.
+    """
+    if question_id < MS_ID_BASE:
+        return f"№{question_id}"
+    test_number, number = divmod(question_id, MS_ID_BASE)
+    return f"MS{test_number} · Q{number:02d}"
+
+
+@dataclass(frozen=True)
+class MsTest:
+    """
+    One MS test found in the catalog.
+
+    Attributes:
+        collection: Directory name and catalog collection, e.g. ``msexam01``.
+        title: Name shown on its button, e.g. "MS Test 1".
+        available: How many of its questions may be drawn right now.
+    """
+
+    collection: str
+    title: str
+    available: int
 
 
 @dataclass(frozen=True)
@@ -43,6 +102,10 @@ class Question:
             it, so self-grading them is impossible and they are never drawn for a
             session. Derived by the build, therefore overwritten on every rebuild.
         created_at: ISO-8601 timestamp of the last build of this row.
+        collection: :data:`COLLECTION_MAIN` for the PDF questions, or the MS
+            test directory (``msexam01``) the screenshots ship in. The image
+            paths of an MS test question are relative to the MS tests directory
+            instead of the data directory.
     """
 
     id: int
@@ -54,6 +117,7 @@ class Question:
     geometry: dict[str, Any] = field(default_factory=dict)
     has_answer: bool = True
     created_at: str = ""
+    collection: str = COLLECTION_MAIN
 
 
 @dataclass(frozen=True)

@@ -30,7 +30,7 @@
     {% set a = row.answer %}
     <tr class="ai-row" data-ai-open data-question="{{ a.question_id }}"{% if row.image_url %} data-image="{{ row.image_url }}"{% endif %}>
       <td data-label="Дата" class="ai-date">{{ row.created }}</td>
-      <td data-label="Вопрос"><button type="button" class="btn-link ai-open-link" data-ai-open data-question="{{ a.question_id }}"{% if row.image_url %} data-image="{{ row.image_url }}"{% endif %}>№{{ a.question_id }}</button></td>
+      <td data-label="Вопрос"><button type="button" class="btn-link ai-open-link" data-ai-open data-question="{{ a.question_id }}"{% if row.image_url %} data-image="{{ row.image_url }}"{% endif %}>{{ a.question_id | qlabel }}</button></td>
       <td data-label="О чём вопрос" class="ai-summary">{{ a.summary or "—" }}</td>
       <td data-label="Ответ AI" class="ai-answer-cell">{% if a.answer %}<span class="badge badge-good">{{ a.answer }}</span>{% else %}—{% endif %}</td>
       <td data-label="Токены" class="ai-tokens">{{ a.input_tokens + a.output_tokens }}</td>
