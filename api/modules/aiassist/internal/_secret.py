@@ -17,6 +17,8 @@ No message raised here contains a key, a token or the plaintext.
 
 from __future__ import annotations
 
+import re
+
 from cryptography.fernet import Fernet, InvalidToken
 
 
@@ -34,9 +36,19 @@ def _compact(value: str) -> str:
     return "".join(value.split())
 
 
+#: A Fernet key as ``Fernet.generate_key()`` writes it: 32 bytes in url-safe
+#: base64, 44 characters with the one padding ``=``. Checked here because
+#: cryptography 51 started accepting the unpadded 43-character form too, and a
+#: key that only some library versions accept must not reach production.
+_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{43}=$")
+
+
 def _fernet(key: str) -> Fernet:
+    compact = _compact(key)
     try:
-        return Fernet(_compact(key))
+        if not _KEY_RE.fullmatch(compact):
+            raise ValueError("not a canonical Fernet key")
+        return Fernet(compact)
     except (ValueError, TypeError):
         # Fernet's own message is harmless, but a key must never be chained into one.
         raise SecretError("The decryption key is not a valid Fernet key.") from None
