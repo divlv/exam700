@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Новая сессия — AZ-700{% endblock %}
+{% block title %}{{ title }} — AZ-700{% endblock %}
 {% block content %}
-<h1>Новая сессия</h1>
-<p class="muted">Доступно вопросов: {{ available }}. Вопросы выбираются случайно и не повторяются.</p>
+<h1>{{ title }}</h1>
+<p class="muted">{% if ms_test %}Вопросов в тесте Microsoft: {{ available }}. Выбираются случайно, в случайном порядке и не повторяются.{% else %}Доступно вопросов: {{ available }}. Вопросы выбираются случайно и не повторяются.{% endif %}</p>
 
 {% if error %}
 <div class="alert alert-error">{{ error }}</div>
@@ -12,7 +12,7 @@
 <div class="alert alert-error">Нет доступных вопросов. Вернитесь в меню.</div>
 <a href="/" class="btn">В меню</a>
 {% else %}
-<form method="post" action="/session/new">
+<form method="post" action="{{ action }}">
   {% for preset in presets %}
   <label class="option">
     <input type="radio" name="count" value="{{ preset }}" {% if preset == default %}checked{% endif %}>

@@ -144,6 +144,32 @@ def test_algorithm_change_leaves_ms_plan_alone(connection):
     assert [entry.question_id for entry in resumed.entries()] == plan
 
 
+def test_a_chosen_number_of_distinct_questions_from_the_test(connection):
+    for seed in range(10):
+        runner = examsession.start_ms_test(connection, "msexam01", random.Random(seed), size=2)
+        plan = [entry.question_id for entry in runner.entries()]
+        assert len(set(plan)) == 2 and set(plan) <= set(MS_IDS)
+        assert runner.session.planned_count == 2
+        runner.abandon()
+
+
+@pytest.mark.parametrize("size", [0, 5])
+def test_a_size_outside_the_test_is_refused(connection, size):
+    with pytest.raises(examsession.NoQuestionsAvailable):
+        examsession.start_ms_test(connection, "msexam01", size=size)
+
+
+def test_flag_in_partial_test_replaces_from_the_same_test(connection):
+    runner = examsession.start_ms_test(connection, "msexam01", random.Random(1), size=2)
+    before = {entry.question_id for entry in runner.entries()}
+
+    replacement = runner.flag_broken()
+
+    assert replacement is not None
+    assert replacement.id in set(MS_IDS) - before
+    assert runner.total == 2
+
+
 def test_kind_helpers():
     assert examsession.is_ms_kind("msexam01")
     assert not examsession.is_ms_kind(examsession.KIND_TEST)

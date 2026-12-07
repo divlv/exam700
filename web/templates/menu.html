@@ -36,10 +36,8 @@
   {% endif %}
   {% if not active_session %}
   {% for test in ms_tests if test.available > 0 %}
-  <form method="post" action="/session/ms/{{ test.collection }}" style="margin:0;">
-    <button type="submit" class="btn btn-block ms-test-btn"
-            title="Все {{ test.available }} вопросов теста Microsoft в случайном порядке">📝 {{ test.title }}</button>
-  </form>
+  <a href="/session/ms/{{ test.collection }}" class="btn ms-test-btn"
+     title="Вопросы теста Microsoft ({{ test.available }}) в случайном порядке; количество выбирается">📝 {{ test.title }}</a>
   {% endfor %}
   {% endif %}
   <a href="/results" class="btn">Результаты и статистика</a>

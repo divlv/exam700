@@ -482,11 +482,17 @@ class SessionRunner:
         self._marked.discard(question.id)
         self._grades.pop(question.id, None)
 
+        # An MS test is always drawn at random, whatever the setting says.
+        algorithm = (
+            SELECTION_RANDOM
+            if is_ms_kind(self.session.kind)
+            else get_selection_algorithm(self._conn)
+        )
         replacement = _choose_next(
             self._conn,
             self._seen,
             self._rng,
-            get_selection_algorithm(self._conn),
+            algorithm,
             collection_for_kind(self.session.kind),
         )
         if replacement is None:
@@ -711,36 +717,49 @@ def start_quick_question(
 
 
 def start_ms_test(
-    conn: sqlite3.Connection, collection: str, rng: random.Random | None = None
+    conn: sqlite3.Connection,
+    collection: str,
+    rng: random.Random | None = None,
+    size: int | None = None,
 ) -> SessionRunner:
     """
-    Open a session of every available question of one MS test, in random order.
+    Open a session of questions of one MS test, picked and ordered at random.
 
-    Unlike an ordinary session it is not drawn by the selection algorithm: the
-    whole test is asked, as the practice assessment it comes from would. The
-    session's kind is the MS test's collection (e.g. ``msexam01``); otherwise it
-    is an ordinary session - listed, counted, graded and passed the same way.
+    Unlike an ordinary session it is not drawn by the selection algorithm: an
+    MS test is always random, without repeats. The session's kind is the MS
+    test's collection (e.g. ``msexam01``); otherwise it is an ordinary session -
+    listed, counted, graded and passed the same way.
 
     Args:
         conn: Open connection.
         collection: The MS test, e.g. ``msexam01``.
-        rng: Random source for the order, for reproducible tests.
+        rng: Random source for the pick and the order, for reproducible tests.
+        size: How many questions to ask; ``None`` asks every available one.
 
     Raises:
-        NoQuestionsAvailable: If it is not an MS test or none of its questions
-            can be drawn.
+        NoQuestionsAvailable: If it is not an MS test, none of its questions can
+            be drawn, or ``size`` is below 1 or above how many can.
     """
     if not is_ms_kind(collection):
         raise NoQuestionsAvailable(f"{collection!r} is not an MS test")
     ids = questionbank.available_question_ids(conn, collection)
     if not ids:
         raise NoQuestionsAvailable(f"MS test {collection} has no available questions")
+    available = len(ids)
+    if size is None:
+        size = available
+    if not 1 <= size <= available:
+        raise NoQuestionsAvailable(
+            f"Requested {size} questions of MS test {collection}, {available} are available"
+        )
 
-    (rng or random).shuffle(ids)
+    ids = (rng or random).sample(ids, size)
     questions = [questionbank.get_question(conn, qid) for qid in ids]
-    session = repo.create_session(conn, len(ids), collection)
+    session = repo.create_session(conn, size, collection)
     repo.insert_plan(conn, session.id, ids)
-    logger.info("session %d started (%s): all %d questions", session.id, collection, len(ids))
+    logger.info(
+        "session %d started (%s): %d of %d questions", session.id, collection, size, available
+    )
     return SessionRunner(conn, session, [q for q in questions if q is not None], rng)
 
 
