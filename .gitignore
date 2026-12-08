@@ -9,6 +9,8 @@ docs/
 
 sample*/
 
+tmp*/
+
 ### Logs
 *.log
 
